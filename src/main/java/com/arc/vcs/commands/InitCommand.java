@@ -2,9 +2,7 @@ package com.arc.vcs.commands;
 
 import java.io.File;
 import java.io.IOException;
-
 import org.springframework.stereotype.Component;
-
 import picocli.CommandLine.Command;
 
 @Component
