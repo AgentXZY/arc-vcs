@@ -13,7 +13,8 @@ import picocli.CommandLine.Command;
         InitCommand.class,
         AddCommand.class,
         CommitCommand.class,
-        LogCommand.class
+        LogCommand.class,
+        StatusCommand.class  // <--- Registered StatusCommand
     }
 )
 public class RootCommand implements Runnable {

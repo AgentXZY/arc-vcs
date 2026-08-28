@@ -64,10 +64,14 @@ public class AddCommand implements Runnable {
                 Files.copy(file.toPath(), objectFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
 
-            File indexFile = new File(".arc/index");
-            try (FileWriter writer = new FileWriter(indexFile, true)) {
-                writer.write(file.getPath() + " " + hash + "\n");
-            }
+            String normalizedPath = file.getPath().startsWith(".\\") || file.getPath().startsWith("./") 
+            	    ? file.getPath().substring(2) 
+            	    : file.getPath();
+
+            	File indexFile = new File(".arc/index");
+            	try (FileWriter writer = new FileWriter(indexFile, true)) {
+            	    writer.write(normalizedPath + " " + hash + "\n");
+            	}
             System.out.println("🔒 Staged: " + file.getPath() + " [" + hash.substring(0, 7) + "]");
         }
     }
