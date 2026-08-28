@@ -40,8 +40,11 @@ public class StatusCommand implements Runnable {
             List<File> allFiles = new ArrayList<>();
             collectFiles(new File("."), allFiles, ignorePatterns);
 
+            Set<String> seenPaths = new HashSet<>();
+
             for (File file : allFiles) {
                 String pathStr = normalizePath(file.getPath());
+                seenPaths.add(pathStr);
                 byte[] content = Files.readAllBytes(file.toPath());
                 String currentHash = HashUtils.sha1(content);
 
@@ -100,7 +103,6 @@ public class StatusCommand implements Runnable {
 
     private Set<String> loadIgnorePatterns() throws IOException {
         Set<String> patterns = new HashSet<>();
-        // Default internal ignores
         patterns.add(".arc");
         patterns.add("target");
         patterns.add(".git");
@@ -137,7 +139,7 @@ public class StatusCommand implements Runnable {
             if (readingTree && !line.trim().isEmpty()) {
                 String[] parts = line.split(" ");
                 if (parts.length == 2) {
-                    map.put(parts[0], parts[1]);
+                    map.put(normalizePath(parts[0]), parts[1]);
                 }
             }
         }
@@ -154,7 +156,7 @@ public class StatusCommand implements Runnable {
             if (line.trim().isEmpty()) continue;
             String[] parts = line.split(" ");
             if (parts.length == 2) {
-                map.put(parts[0], parts[1]);
+                map.put(normalizePath(parts[0]), parts[1]);
             }
         }
         return map;
@@ -182,15 +184,12 @@ public class StatusCommand implements Runnable {
 
     private boolean isIgnored(String fileName, String relativePath, Set<String> ignorePatterns) {
         for (String pattern : ignorePatterns) {
-            // Direct match
             if (fileName.equalsIgnoreCase(pattern) || relativePath.equalsIgnoreCase(pattern)) {
                 return true;
             }
-            // Directory prefix match (.settings, .mvn, etc.)
             if (relativePath.startsWith(pattern + "/") || relativePath.startsWith(pattern + "\\")) {
                 return true;
             }
-            // Extension match (*.prefs, *.classpath)
             if (pattern.startsWith("*.") && fileName.endsWith(pattern.substring(1))) {
                 return true;
             }
@@ -199,9 +198,10 @@ public class StatusCommand implements Runnable {
     }
 
     private String normalizePath(String path) {
-        if (path.startsWith(".\\") || path.startsWith("./")) {
-            return path.substring(2);
+        String clean = path.replace("\\", "/");
+        if (clean.startsWith("./")) {
+            return clean.substring(2);
         }
-        return path;
+        return clean;
     }
 }

@@ -1,9 +1,9 @@
 package com.arc.vcs.commands;
 
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.*;
 
 import org.springframework.stereotype.Component;
 import com.arc.vcs.util.HashUtils;
@@ -12,10 +12,7 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
 @Component
-@Command(
-    name = "commit",
-    description = "Saves staged index snapshot as a commit object."
-)
+@Command(name = "commit", description = "Saves staged changes.")
 public class CommitCommand implements Runnable {
 
     @Option(names = {"-m", "--message"}, required = true, description = "Commit message")
@@ -24,48 +21,61 @@ public class CommitCommand implements Runnable {
     @Override
     public void run() {
         File indexFile = new File(".arc/index");
-        File headFile = new File(".arc/HEAD");
-
         if (!indexFile.exists() || indexFile.length() == 0) {
-            System.out.println("Nothing to commit (working tree clean / index empty).");
+            System.out.println("Nothing staged to commit.");
             return;
         }
 
         try {
-            // Read parent commit hash if it exists
-            String parentHash = "";
-            if (headFile.exists()) {
-                parentHash = Files.readString(headFile.toPath()).trim();
+            List<String> indexLines = Files.readAllLines(indexFile.toPath());
+            StringBuilder treeContent = new StringBuilder();
+
+            for (String line : indexLines) {
+                if (line.trim().isEmpty()) continue;
+                String[] parts = line.split(" ");
+                if (parts.length == 2) {
+                    treeContent.append(normalize(parts[0])).append(" ").append(parts[1]).append("\n");
+                }
             }
 
-            // Construct Commit Object Metadata
-            String indexContent = Files.readString(indexFile.toPath());
-            long timestamp = System.currentTimeMillis();
-            
+            // Create commit object metadata
+            String parentHash = getHeadHash();
             StringBuilder commitData = new StringBuilder();
-            commitData.append("parent: ").append(parentHash).append("\n");
-            commitData.append("timestamp: ").append(timestamp).append("\n");
-            commitData.append("message: ").append(message).append("\n\n");
+            commitData.append("parent: ").append(parentHash != null ? parentHash : "null").append("\n");
+            commitData.append("message: ").append(message).append("\n");
+            commitData.append("timestamp: ").append(System.currentTimeMillis()).append("\n");
             commitData.append("--- TREE ---\n");
-            commitData.append(indexContent);
+            commitData.append(treeContent);
 
-            // Hash the Commit metadata
             String commitHash = HashUtils.sha1(commitData.toString().getBytes());
 
-            // Write commit to .arc/objects/<commitHash>
+            // Save commit object
             File commitObject = new File(".arc/objects/" + commitHash);
             Files.writeString(commitObject.toPath(), commitData.toString());
 
-            // Update HEAD pointer
-            Files.writeString(headFile.toPath(), commitHash);
+            // Update HEAD
+            Files.writeString(new File(".arc/HEAD").toPath(), commitHash);
 
-            // Clear index after successful commit
-            new FileWriter(indexFile, false).close();
+            // Clear index after commit
+            Files.writeString(indexFile.toPath(), "");
 
             System.out.println("[" + commitHash.substring(0, 7) + "] " + message);
 
         } catch (IOException e) {
-            System.err.println("❌ Commit failed: " + e.getMessage());
+            System.err.println("❌ Error creating commit: " + e.getMessage());
         }
+    }
+
+    private String getHeadHash() throws IOException {
+        File head = new File(".arc/HEAD");
+        if (!head.exists()) return null;
+        String content = Files.readString(head.toPath()).trim();
+        return content.isEmpty() ? null : content;
+    }
+
+    private String normalize(String p) {
+        String clean = p.replace("\\", "/");
+        if (clean.startsWith("./")) return clean.substring(2);
+        return clean;
     }
 }
